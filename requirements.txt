@@ -16,10 +16,7 @@ scipy>=1.11
 pillow>=10.0
 
 # Database
-neon-api>=0.3
-sqlalchemy
-psycopg 
-psycopg-binary
+appwrite
 fastapi>=0.99
 uvicorn[standard]>=0.22
 slowapi>=0.1.4

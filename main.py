@@ -9,6 +9,7 @@ from app.charts import (
     insights as insights_charts,
     heatmap_and_isoline_page
 )
+from app.chat import chat_interface
 
 
 def init_app() -> None:
@@ -89,10 +90,11 @@ def main() -> None:
     elif page == "Heatmaps & Isolines":
         inject_header_css("#667eea")
         heatmap_and_isoline_page(df_view, color_theme, region_filter)
+    elif page == "Chat":
+        chat_interface(df)
     else:
         insights_charts(df_view, alt_base_color)
 
 
 if __name__ == "__main__":
     main()
-
