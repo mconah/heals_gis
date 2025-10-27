@@ -33,7 +33,7 @@ def sidebar(df) -> Tuple[str, List[int], str, str, str, str, List[str]]:
             st.session_state.refresh_data = True
 
         # Page selection
-        page = st.radio("Select Page", ["All insights", "Choropleth", "Heatmaps & Isolines"], horizontal=False)
+        page = st.radio("Select Page", ["All insights", "Choropleth", "Heatmaps & Isolines", "Chat"], horizontal=False)
 
         # Region filter
         st.caption("Data Region Filter")

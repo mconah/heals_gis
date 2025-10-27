@@ -1,12 +1,37 @@
 from __future__ import annotations
 
+import os
 import pandas as pd
 import streamlit as st
-from .config import Paths, neon, NEON_DB_CONFIG
-from sqlalchemy import create_engine
+from .config import Paths
+from appwrite.client import Client
+from appwrite.services.databases import Databases
+from appwrite.query import Query
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# Appwrite credentials
+APPWRITE_ENDPOINT = os.getenv("APPWRITE_ENDPOINT")
+APPWRITE_PROJECT_ID = os.getenv("APPWRITE_PROJECT_ID")
+APPWRITE_API_KEY = os.getenv("APPWRITE_API_KEY")
+DATABASE_ID = "outbreaks-db"
+COLLECTION_ID = "outbreaks"
 
 
-def load_data(csv_path: str | None = None, use_db: bool = True, force_refresh: bool = False) -> pd.DataFrame:
+# Initialize Appwrite client
+def init_appwrite():
+    client = Client()
+    (client
+     .set_endpoint(APPWRITE_ENDPOINT)
+     .set_project(APPWRITE_PROJECT_ID)
+     .set_key(APPWRITE_API_KEY)
+    )
+    return Databases(client)
+
+databases = init_appwrite()
+
+def load_data(csv_path: str | None = None, force_refresh: bool = False) -> pd.DataFrame:
     """Load and normalize the outbreaks data with caching.
 
     Uses Streamlit session state to cache data and avoid repeated database queries.
@@ -14,7 +39,6 @@ def load_data(csv_path: str | None = None, use_db: bool = True, force_refresh: b
     
     Args:
         csv_path: Path to CSV file (fallback option)
-        use_db: Whether to use database (currently always True)
         force_refresh: If True, bypass cache and reload data from database
     
     Returns:
@@ -30,16 +54,30 @@ def load_data(csv_path: str | None = None, use_db: bool = True, force_refresh: b
     df = None
     error_msg = None
     
-    # Try to load data from database first
+    # Try to load data from Appwrite first
     try:
-        conn_string = "postgresql://neondb_owner:npg_SBXuCaUgE50l@ep-little-truth-abzgs476-pooler.eu-west-2.aws.neon.tech/gs?sslmode=require&channel_binding=require"
-        sqlalchemy_conn = f"postgresql+psycopg://{conn_string.split('://', 1)[1]}"
-        engine = create_engine(sqlalchemy_conn)
-        df = pd.read_sql_query("SELECT * FROM outbreaks", engine)
-        st.session_state.data_source = "database"
+        documents = []
+        offset = 0
+        limit = 100
+        while True:
+            response = databases.list_documents(
+                DATABASE_ID,
+                COLLECTION_ID,
+                [
+                    Query.limit(limit),
+                    Query.offset(offset)
+                ]
+            )
+            if not response['documents']:
+                break
+            documents.extend(response['documents'])
+            offset += limit
+
+        df = pd.DataFrame(documents)
+        st.session_state.data_source = "appwrite"
         
     except Exception as e:
-        error_msg = f"Database connection failed: {str(e)}"
+        error_msg = f"Appwrite connection failed: {str(e)}"
         st.session_state.data_source = "error"
         
         # Try fallback to CSV if available
@@ -56,7 +94,7 @@ def load_data(csv_path: str | None = None, use_db: bool = True, force_refresh: b
     if df is None:
         # For demo purposes, create a minimal dummy dataset
         st.error(f"**Data Loading Failed**\n\n{error_msg}")
-        st.info("**Troubleshooting:**\n- Check your internet connection\n- Verify database credentials\n- Ensure CSV file exists if using fallback")
+        st.info("**Troubleshooting:**\n- Check your internet connection\n- Verify Appwrite credentials in your .env file\n- Ensure CSV file exists if using fallback")
         
         # Create minimal dummy data to prevent app crash
         df = pd.DataFrame({
